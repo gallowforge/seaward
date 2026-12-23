@@ -1,7 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import preact from '@preact/preset-vite'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 
@@ -76,7 +75,8 @@ function policy(): Plugin {
 export default defineConfig({
   // GitHub Pages serves the site from a folder, so every address is relative
   base: './',
-  plugins: [preact(), samples(), policy()],
+  // The JSX is compiled for Preact by Vite itself, from "jsx" and "jsxImportSource" in tsconfig.json.
+  plugins: [samples(), policy()],
   build: {
     outDir: '../pages',
     emptyOutDir: true,
