@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.1.2
+
+No change to what a scan decides about a port. One exit status is fixed, and the build, the
+checks and the README are brought up to date.
+
+- **`seaward scan --check` no longer exits 0 when nothing was asked.** On a machine whose
+  interfaces could not be listed (no `ip`, or one that prints no JSON, as BusyBox's) the report
+  said "No outside network interface was found, so nothing was asked." and the status was 0, which
+  a cron job reads as clean. It is 4 now, like every other answer that is not whole.
+- **A binary made with `go install` knows its version.**
+  `go install github.com/gallowforge/seaward/cmd/seaward@v0.1.2` printed "seaward dev"; it now
+  prints the version of the module it was built from.
+- **Release binaries are built with the current Go.** `go.mod` still allows Go 1.24, and a CI job
+  of its own keeps that true.
+- **`make verify`** runs in one command what CI's first job checks: formatting, vet, the Go tests
+  with the race detector, the page's tests, all four release targets, the samples, the collector
+  script and the demo build.
+- **The kernel run's size is a test.** `go test ./internal/lab -run TestLabSize` counts the
+  scenarios, the random rulesets and the packets without running them: 81, 40 and 2,111.
+- **CI names the system it compares with.** The jobs that use the system's nftables, iptables and
+  Docker run on Ubuntu 24.04 by name and no longer on whatever "latest" is that day.
+- **The demo page** has a picture for its link card, and its build lost a plugin it did not use.
+- **The README** shows the running demo in straight captures and terminal sessions as text, and
+  its Limits section lists every command a scan runs, what is understood and how each part is
+  proven, and what is not seen.
+
 ## 0.1.1
 
 An independent review of 0.1.0 found ten defects. All ten are fixed here. A second review, of
