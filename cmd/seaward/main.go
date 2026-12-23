@@ -273,6 +273,10 @@ func doScan(ctx context.Context, o options, text scan.TextOptions, stdin io.Read
 			return exitExposed
 		case len(rep.Unread) > 0 || rep.Counts.Undecided > 0 || len(rep.Partial) > 0:
 			return exitIncomplete
+		case len(rep.Vantages) == 0:
+			// No interface a packet could arrive on was found (the interface listing is missing,
+			// or failed), so not one packet was followed. That is no answer, and never "clean".
+			return exitIncomplete
 		}
 	}
 	return exitOK

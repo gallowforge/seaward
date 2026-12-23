@@ -495,7 +495,7 @@ given up, nothing is written.
 
 Exit status: 0 fine, 1 an error, 2 wrong usage. With `--check`: 3 when a port is exposed, 4 when
 nothing is exposed but something is undecided, was not read or was not asked (the scan stopped at
-a ceiling, `Report.Partial`). So 0 from `--check` means every port was decided, from every group
+a ceiling, `Report.Partial`, or found no interface a packet could arrive on). So 0 from `--check` means every port was decided, from every group
 of senders the rules tell apart, and none is exposed. Colour only on a terminal; `NO_COLOR` and
 `--no-color` are honoured.
 

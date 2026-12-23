@@ -117,6 +117,15 @@ func TestCheck(t *testing.T) {
 	if _, _, code = seaward(t, "", "scan", "-f", unread); code != exitOK {
 		t.Errorf("without --check the status is %d", code)
 	}
+	// A machine whose interfaces could not be listed (no "ip", or one that prints no JSON): the
+	// rules were read, but there is nowhere to send a packet from, so nothing was asked.
+	blind := write("blind.snapshot", "# seaward snapshot 1\n### meta\nhost box\nroot yes\n### iptables-save\n*filter\n"+
+		":INPUT ACCEPT [0:0]\n:FORWARD DROP [0:0]\n:OUTPUT ACCEPT [0:0]\nCOMMIT\n### ss\n"+
+		"tcp   LISTEN 0      128          0.0.0.0:22        0.0.0.0:*    users:((\"sshd\",pid=1,fd=3))\n")
+	out, _, code = seaward(t, "", "scan", "--check", "-f", blind)
+	if code != exitIncomplete || !strings.Contains(out, "No outside network interface was found, so nothing was asked.") {
+		t.Errorf("no interfaces: status %d\n%s", code, out)
+	}
 
 	// A scan that stopped at a ceiling did not ask everything, and a script must not read
 	// "nothing exposed was found" as "nothing is exposed". Here 1,500 rules each let one sender
