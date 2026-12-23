@@ -46,13 +46,13 @@ func TestKernel(t *testing.T) {
 	record := os.Getenv("SEAWARD_LAB_RECORD") == "1"
 	seed := *seedFlag
 	if seed == 0 {
-		seed = uint64(envInt("SEAWARD_LAB_SEED", 1))
+		seed = uint64(envInt("SEAWARD_LAB_SEED", DefaultSeed))
 	}
 	scs, err := LoadScenarios("scenarios")
 	if err != nil {
 		t.Fatal(err)
 	}
-	scs = append(scs, Generate(seed, envInt("SEAWARD_LAB_RANDOM", 40))...)
+	scs = append(scs, Generate(seed, envInt("SEAWARD_LAB_RANDOM", DefaultRulesets))...)
 	if only := os.Getenv("SEAWARD_LAB_ONLY"); only != "" {
 		re, err := regexp.Compile(only)
 		if err != nil {

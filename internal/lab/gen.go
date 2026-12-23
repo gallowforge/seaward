@@ -22,6 +22,14 @@ var (
 	genListen  = []string{"0.0.0.0", "0.0.0.0", "0.0.0.0", "203.0.113.10", "127.0.0.1", "10.20.0.1", "::"}
 )
 
+// What one run of the lab builds besides the written scenarios, unless it is told otherwise:
+// DefaultRulesets random rulesets from DefaultSeed. The figures quoted for a run (the README's
+// and the changelog's) are those of this default, and TestLabSize holds them to it.
+const (
+	DefaultSeed     = 1
+	DefaultRulesets = 40
+)
+
 // Generate builds n random iptables scenarios from seed. Scenario i depends only on seed and i,
 // so one ruleset can be replayed on its own.
 func Generate(seed uint64, n int) []*Scenario {

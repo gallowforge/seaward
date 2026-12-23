@@ -323,6 +323,28 @@ func TestGenerate(t *testing.T) {
 	}
 }
 
+// The size of one kernel run is the same on every machine: the scenario files, the random
+// rulesets of the default seed, and the probes of both. The README and the changelog quote
+// those figures, so they are counted here, where no kernel is needed. A new scenario changes
+// them; this test then says what to write in their place.
+func TestLabSize(t *testing.T) {
+	const scenarios, rulesets, probes = 81, 40, 2111
+	written, err := LoadScenarios("scenarios")
+	if err != nil {
+		t.Fatal(err)
+	}
+	random := Generate(DefaultSeed, DefaultRulesets)
+	n := 0
+	for _, sc := range append(written, random...) {
+		n += len(sc.Probes)
+	}
+	t.Logf("%d scenarios, %d random rulesets, %d probes", len(written), len(random), n)
+	if len(written) != scenarios || len(random) != rulesets || n != probes {
+		t.Errorf("a kernel run is %d scenarios, %d random rulesets and %d probes; README.md, CHANGELOG.md and this test say %d, %d and %d",
+			len(written), len(random), n, scenarios, rulesets, probes)
+	}
+}
+
 func sscanJump(line string, from *int, verb *string, to *int) (int, error) {
 	if !strings.HasPrefix(line, "-A U") {
 		return 0, nil
