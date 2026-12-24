@@ -7,12 +7,20 @@
 # make pages      the same, plus the picture for its link card: what goes live
 # make release    static binaries for Linux and macOS in dist/, with their checksums
 # make shots      the README's pictures: straight captures of the running demo
+# make mutation   the mutation run: small changes to the code that reads rules and decides, each of which a test must notice
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X github.com/gallowforge/seaward/internal/snapshot.Version=$(VERSION:v%=%)
 TARGETS := linux/amd64 linux/arm64 darwin/arm64 darwin/amd64
 export CGO_ENABLED = 0
+# The tool for `make mutation`, at one version. It is built into bin/ and is no dependency of the module.
+GREMLINS := github.com/go-gremlins/gremlins/cmd/gremlins@v0.10.1
+# The score under which `make mutation` fails.
+MUTATION_FLOOR ?= 96
+# The packages it changes: everything that reads rules and decides. internal/lab is left out; its
+# tests that matter need root and the kernel.
+MUTATION_SCOPE := ./internal/engine ./internal/host ./internal/ipt ./internal/nft ./internal/rules ./internal/scan ./internal/snapshot
 
-.PHONY: all build verify fmt test cross samples script lab demo pages release shots
+.PHONY: all build verify fmt test cross samples script lab demo pages release shots mutation
 
 all: build
 
@@ -87,3 +95,15 @@ release:
 # Needs a Chromium that Playwright can launch.
 shots: build demo
 	cd docs/readme/src && npm ci --no-audit --no-fund && node shots.mjs
+
+# Changes the code in one small way at a time and runs the tests of the changed package against
+# each change. It takes about a quarter of an hour and belongs to no other target; it is a workflow of its own
+# in CI. A change can make a loop that never ends, so each run of the tests is stopped after two
+# minutes at most and when it holds more than 1 GB of memory. docs/mutation-testing.md has the
+# last result and every change that is left.
+mutation:
+	GOBIN="$(CURDIR)/bin" go install $(GREMLINS)
+	GOMEMLIMIT=1GiB nice -n 10 bin/gremlins unleash --workers 3 \
+		--timeout-coefficient 5 --timeout-min 30s --timeout-max 2m --test-memory-limit 1G \
+		--threshold-efficacy $(MUTATION_FLOOR) \
+		--output bin/mutation.json $(MUTATION_SCOPE)

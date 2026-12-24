@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+No change to the tool or to what a scan decides. The tests are held to a harder measure.
+
+- **Mutation testing.** `make mutation` changes the code that reads rules and decides in one small
+  way at a time, 3,087 ways in all, and runs the tests against each. The first run found 596
+  changes that no test noticed. 512 of them were gaps in the tests, mostly at the edges of ranges
+  and in listings that are there and empty; none of them hid a wrong answer. 136 new tests close
+  them, and the score went from 80.02% to 97.23%. [docs/mutation-testing.md](docs/mutation-testing.md)
+  has the run and the reason for each of the 84 changes that are left. The workflow `mutation`
+  repeats it once a week.
+
 ## 0.1.3
 
 No change to the tool or to what a scan decides. Three statements in the documents said more
