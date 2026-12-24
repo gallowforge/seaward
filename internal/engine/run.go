@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"fmt"
 	"net/netip"
 	"slices"
@@ -173,7 +174,29 @@ func named(names, devs []string) bool {
 	return false
 }
 
+// run follows a probe through the likely order of the chains, and through every other order the
+// rules leave open when there is one. An order that changes nothing is not worth a word.
 func (e *Engine) run(p Probe) Result {
+	likely, tied := e.ways(p, false)
+	if !tied {
+		return likely
+	}
+	every, _ := e.ways(p, true)
+	if likely.sameEnd(every) && slices.Equal(likely.Possible, every.Possible) && slices.Equal(likely.outs, every.outs) {
+		return likely
+	}
+	return every
+}
+
+// sameEnd is true when two walks end the same way in the same place.
+func (r Result) sameEnd(o Result) bool {
+	return r.Class == o.Class && r.Listener == o.Listener && r.Container == o.Container &&
+		r.FinalDst == o.FinalDst && r.FinalPort == o.FinalPort
+}
+
+// ways follows every way through the conditions the model cannot decide. tied is true when chains
+// were walked in the likely order and the rules leave another open.
+func (e *Engine) ways(p Probe, orders bool) (_ Result, tied bool) {
 	var all []Result
 	var whys []string
 	seen := map[string]bool{}
@@ -188,10 +211,11 @@ func (e *Engine) run(p Probe) Result {
 				Out:      out,
 				outs:     outs,
 				Unknowns: append(whys, "there are more conditions the model cannot decide than it will follow"),
-			}
+			}, tied
 		}
-		w := &walker{e: e, choices: choices, memo: map[any]bool{}}
+		w := &walker{e: e, choices: choices, memo: map[any]bool{}, orders: orders}
 		all = append(all, w.walk(p))
+		tied = tied || w.tied
 		for _, y := range w.whys {
 			if !seen[y] {
 				seen[y] = true
@@ -213,14 +237,11 @@ func (e *Engine) run(p Probe) Result {
 	first := all[0]
 	same := first.Class != Undecided
 	for _, r := range all[1:] {
-		if r.Class != first.Class || r.Listener != first.Listener || r.Container != first.Container ||
-			r.FinalDst != first.FinalDst || r.FinalPort != first.FinalPort {
-			same = false
-		}
+		same = same && r.sameEnd(first)
 	}
 	if same {
 		first.Unknowns = whys
-		return first
+		return first, tied
 	}
 	out, outs := leaves(all)
 	return Result{
@@ -232,7 +253,7 @@ func (e *Engine) run(p Probe) Result {
 		outs:      outs,
 		Unknowns:  whys,
 		Possible:  classes(all),
-	}
+	}, tied
 }
 
 // leaves says where the ways through leave the machine. They may leave by different interfaces:
@@ -318,6 +339,9 @@ type walker struct {
 
 	hook string
 	bc   baseChain
+
+	orders bool // try every order the rules leave open, not only the likely one
+	tied   bool // there was an order the rules leave open
 }
 
 // ask answers a condition the model cannot decide. The first time through it says yes; Run flips
@@ -518,36 +542,108 @@ func (w *walker) sees(t *rules.Table) bool {
 
 // runHook runs every base chain of a hook. vAccept means the packet is through.
 func (w *walker) runHook(hook string) verdict {
-	p := &w.p
 	w.hook = hook
-	p.natDone = false
+	w.p.natDone = false
+	var chains []baseChain
 	for _, bc := range w.e.hooks[hook] {
 		if !w.sees(bc.t) {
 			continue
 		}
-		if hook == rules.HookIngress && !named([]string{p.iif}, bc.c.Devs) {
+		if hook == rules.HookIngress && !named([]string{w.p.iif}, bc.c.Devs) {
 			continue // attached to other interfaces
 		}
-		if hook == rules.HookPrerouting && bc.eff > prioConntrack {
-			p.ctSeen = true
+		chains = append(chains, bc)
+	}
+	for len(chains) > 0 {
+		n := 1
+		for n < len(chains) && chains[n].eff == chains[0].eff {
+			n++
 		}
-		nat := bc.c.Type == "nat"
-		if nat && (p.untracked || p.natDone) {
-			continue
-		}
-		w.bc = bc
-		v := w.chain(bc.c, 0)
-		switch v {
-		case vStop, vDrop, vReject:
+		if v := w.runPlace(chains[:n]); v != vAccept {
 			return v
-		case vNone:
-			if bc.c.Policy == rules.Drop {
-				w.step(StepPolicy, nil, bc.c.Name, "policy drop: no rule let it through")
-				return vDrop
+		}
+		chains = chains[n:]
+	}
+	return vAccept
+}
+
+// runPlace runs the chains that share one priority of the current hook.
+func (w *walker) runPlace(chains []baseChain) verdict {
+	for left := units(chains); len(left) > 0; {
+		i := w.next(left, false, chains)
+		u := left[i]
+		left = slices.Delete(left, i, i+1)
+		if v := w.runUnit(u); v != vAccept {
+			return v
+		}
+	}
+	return vAccept
+}
+
+// runUnit runs a chain of its own, or the nat chains of the hook: lowest declared priority first,
+// and the ones that share it in an order of their own.
+func (w *walker) runUnit(u unit) verdict {
+	if u[0].c.Type != "nat" {
+		return w.runBase(u[0])
+	}
+	slices.SortStableFunc(u, func(a, b baseChain) int { return cmp.Compare(a.c.Priority, b.c.Priority) })
+	for len(u) > 0 {
+		n := 1
+		for n < len(u) && u[n].c.Priority == u[0].c.Priority {
+			n++
+		}
+		var left []unit
+		for _, c := range u[:n] {
+			left = append([]unit{{c}}, left...) // the one made last first
+		}
+		for len(left) > 0 {
+			i := w.next(left, true, u[:n])
+			c := left[i][0]
+			left = slices.Delete(left, i, i+1)
+			if v := w.runBase(c); v != vAccept {
+				return v
 			}
-			if !nat && (hook == rules.HookInput || hook == rules.HookForward) {
-				w.step(StepPolicy, nil, bc.c.Name, "policy accept: no rule stopped it")
-			}
+		}
+		u = u[n:]
+	}
+	return vAccept
+}
+
+// tracked says whether connection tracking has seen the packet when bc runs.
+func (w *walker) tracked(bc baseChain) bool {
+	if w.p.ctSeen || w.hook != rules.HookPrerouting || bc.eff < prioConntrack {
+		return w.p.ctSeen
+	}
+	if bc.eff > prioConntrack {
+		return true
+	}
+	if !w.orders {
+		w.tied = true
+		return false
+	}
+	return w.ask(turn{hook: w.hook, chain: bc.seq}, fmt.Sprintf("chain %s of table %s %s runs at the priority of connection tracking (%d): the kernel starts with the one made last, and the rules do not say which that is", bc.c.Name, bc.t.Family, bc.t.Name, prioConntrack))
+}
+
+// runBase runs one base chain. vAccept means the packet goes on to the next.
+func (w *walker) runBase(bc baseChain) verdict {
+	p := &w.p
+	p.ctSeen = w.tracked(bc)
+	nat := bc.c.Type == "nat"
+	if nat && (p.untracked || p.natDone) {
+		return vAccept
+	}
+	w.bc = bc
+	v := w.chain(bc.c, 0)
+	switch v {
+	case vStop, vDrop, vReject:
+		return v
+	case vNone:
+		if bc.c.Policy == rules.Drop {
+			w.step(StepPolicy, nil, bc.c.Name, "policy drop: no rule let it through")
+			return vDrop
+		}
+		if !nat && (w.hook == rules.HookInput || w.hook == rules.HookForward) {
+			w.step(StepPolicy, nil, bc.c.Name, "policy accept: no rule stopped it")
 		}
 	}
 	return vAccept

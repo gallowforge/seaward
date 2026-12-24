@@ -367,7 +367,7 @@ func TestGenerate(t *testing.T) {
 // those figures, so they are counted here, where no kernel is needed. A new scenario changes
 // them; this test then says what to write in their place.
 func TestLabSize(t *testing.T) {
-	const scenarios, rulesets, probes = 81, 40, 2111
+	const scenarios, rulesets, probes = 90, 40, 2136
 	written, err := LoadScenarios("scenarios")
 	if err != nil {
 		t.Fatal(err)
@@ -389,7 +389,7 @@ func TestLabSize(t *testing.T) {
 // once and how many load no rules at all, then how many send an IPv6 packet and how many put a
 // container behind the host. The four kinds add up to the number of files.
 func TestLabMix(t *testing.T) {
-	const iptables, nft, both, none, ipv6, containers = 55, 19, 3, 4, 15, 12
+	const iptables, nft, both, none, ipv6, containers = 55, 26, 5, 4, 15, 12
 	written, err := LoadScenarios("scenarios")
 	if err != nil {
 		t.Fatal(err)

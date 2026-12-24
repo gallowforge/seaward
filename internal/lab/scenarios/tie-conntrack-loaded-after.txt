@@ -1,0 +1,19 @@
+name: tie-conntrack-loaded-after
+about: A prerouting chain at -200 shares its place with connection tracking. Here nothing used
+about: connection tracking before the chain was made, so tracking came second, runs first, and the
+about: chain sees the packet as new.
+about: A listing does not say which came last, so the engine may answer that it cannot tell.
+--- nft
+table inet t {
+	chain pre {
+		type filter hook prerouting priority -200; policy accept;
+		tcp dport 22 ct state new drop
+		tcp dport 23 ct state invalid drop
+	}
+}
+--- listen
+host tcp 0.0.0.0 22
+host tcp 0.0.0.0 23
+--- probes
+eth0 198.51.100.7 203.0.113.10 tcp 22 want:silent expect-undecided
+eth0 198.51.100.7 203.0.113.10 tcp 23 want:open expect-undecided

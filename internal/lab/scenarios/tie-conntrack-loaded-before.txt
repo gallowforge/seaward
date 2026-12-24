@@ -1,0 +1,25 @@
+name: tie-conntrack-loaded-before
+about: The same chain at -200, made when iptables already used connection tracking. Now the chain came
+about: second, runs first, and sees a packet no connection is known for: its state is invalid.
+about: A listing does not say which came last, so the engine may answer that it cannot tell.
+--- iptables
+*filter
+:INPUT ACCEPT [0:0]
+:FORWARD ACCEPT [0:0]
+:OUTPUT ACCEPT [0:0]
+-A INPUT -p tcp -m tcp --dport 9999 -m conntrack --ctstate NEW -j DROP
+COMMIT
+--- nft
+table inet t {
+	chain pre {
+		type filter hook prerouting priority -200; policy accept;
+		tcp dport 22 ct state new drop
+		tcp dport 23 ct state invalid drop
+	}
+}
+--- listen
+host tcp 0.0.0.0 22
+host tcp 0.0.0.0 23
+--- probes
+eth0 198.51.100.7 203.0.113.10 tcp 22 want:open expect-undecided
+eth0 198.51.100.7 203.0.113.10 tcp 23 want:silent expect-undecided

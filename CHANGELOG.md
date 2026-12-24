@@ -1,16 +1,28 @@
 # Changelog
 
-## Unreleased
+## 0.1.4
 
-No change to the tool or to what a scan decides. The tests are held to a harder measure, and there
-is a guide for contributors.
+Seaward had the order of two chains with the same priority backwards. That is fixed, and held
+against the kernel. The tests are held to a harder measure, and there is a guide for contributors.
+
+- **Fixed: chains of equal priority.** Seaward ran them in the order of the listing. The kernel puts
+  a new chain in front of the ones already at its priority, so the one made last runs first. Where
+  two such chains both rewrote one port, or one marked what the other judged, a port could be
+  reported with the wrong program behind it, as open when it was not, or as closed when it was open.
+  Chains that only accept and drop were never affected. Inside one table the listing shows the
+  order. Across tables it does not, and there Seaward now follows every order: when they end
+  differently the port is `undecided` and both chains are named. The same holds for a chain at -200,
+  the priority of connection tracking.
+- **Nine more rulesets on the real kernel**, for exactly this, make it 90 written ones and 2,136
+  packets. 12 of those packets are left undecided on purpose, because the rules do not hold the
+  answer.
 
 - **Mutation testing.** `make mutation` changes the code that reads rules and decides in one small
-  way at a time, 3,087 ways in all, and runs the tests against each. The first run found 596
+  way at a time, 3,136 ways in all, and runs the tests against each. The first run found 596
   changes that no test noticed. 512 of them were gaps in the tests, mostly at the edges of ranges
-  and in listings that are there and empty; none of them hid a wrong answer. 136 new tests close
-  them, and the score went from 80.02% to 97.23%. [docs/mutation-testing.md](docs/mutation-testing.md)
-  has the run and the reason for each of the 84 changes that are left. The workflow `mutation`
+  and in listings that are there and empty. 136 new tests close them, and the score went from
+  80.02% to 97.31%. A change no test could judge is what led to the fault above. [docs/mutation-testing.md](docs/mutation-testing.md)
+  has the run and the reason for each of the 83 changes that are left. The workflow `mutation`
   repeats it once a week.
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** says what is welcome and what is not, what a first change
   needs, how the tests are organised, what CI runs, and what has to be true before a change is

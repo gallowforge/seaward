@@ -1,0 +1,25 @@
+name: tie-dnat-two-tables
+about: Two tables rewrite the same port at the same priority. The kernel puts a new chain in front of
+about: the ones already there, so the table loaded last rewrites first and the other finds the work
+about: done.
+about: A listing does not say which came last, so the engine may answer that it cannot tell.
+--- nft
+table ip older {
+	chain pre {
+		type nat hook prerouting priority dstnat; policy accept;
+		tcp dport 80 redirect to :8001
+		tcp dport 81 redirect to :8002
+	}
+}
+table ip newer {
+	chain pre {
+		type nat hook prerouting priority dstnat; policy accept;
+		tcp dport 80 redirect to :8002
+		tcp dport 81 redirect to :8001
+	}
+}
+--- listen
+host tcp 0.0.0.0 8002
+--- probes
+eth0 198.51.100.7 203.0.113.10 tcp 80 want:open expect-undecided
+eth0 198.51.100.7 203.0.113.10 tcp 81 want:refused expect-undecided

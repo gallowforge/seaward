@@ -1,0 +1,38 @@
+name: tie-nat-beside-filter
+about: Filter chains at the priority where the nat chains run, all in one table. The one made last goes
+about: first. The filter chain made before the nat chain sees a packet already rewritten, the one made
+about: after it does not. The nat chains hold one place together, taken by the first of them: the
+about: second one was made after the last filter chain and still runs after it.
+--- nft
+table ip fw {
+	chain older {
+		type filter hook prerouting priority -100; policy accept;
+		tcp dport 80 drop
+		tcp dport 8001 drop
+	}
+	chain nat {
+		type nat hook prerouting priority dstnat; policy accept;
+		tcp dport 80 redirect to :8002
+		tcp dport 81 redirect to :8001
+		tcp dport 82 redirect to :8002
+	}
+	chain newer {
+		type filter hook prerouting priority -100; policy accept;
+		tcp dport { 82, 83 } drop
+		tcp dport 8002 drop
+	}
+	chain natlate {
+		type nat hook prerouting priority dstnat; policy accept;
+		tcp dport 83 redirect to :8002
+		tcp dport 84 redirect to :8002
+	}
+}
+--- listen
+host tcp 0.0.0.0 8001
+host tcp 0.0.0.0 8002
+--- probes
+eth0 198.51.100.7 203.0.113.10 tcp 80 want:open
+eth0 198.51.100.7 203.0.113.10 tcp 81 want:silent
+eth0 198.51.100.7 203.0.113.10 tcp 82 want:silent
+eth0 198.51.100.7 203.0.113.10 tcp 83 want:silent
+eth0 198.51.100.7 203.0.113.10 tcp 84 want:open

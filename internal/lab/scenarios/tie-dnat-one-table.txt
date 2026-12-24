@@ -1,0 +1,21 @@
+name: tie-dnat-one-table
+about: Two chains of one table rewrite the same port at the same priority. The one written last runs
+about: first.
+--- nft
+table ip nat {
+	chain older {
+		type nat hook prerouting priority dstnat; policy accept;
+		tcp dport 80 redirect to :8001
+		tcp dport 81 redirect to :8002
+	}
+	chain newer {
+		type nat hook prerouting priority dstnat; policy accept;
+		tcp dport 80 redirect to :8002
+		tcp dport 81 redirect to :8001
+	}
+}
+--- listen
+host tcp 0.0.0.0 8002
+--- probes
+eth0 198.51.100.7 203.0.113.10 tcp 80 want:open
+eth0 198.51.100.7 203.0.113.10 tcp 81 want:refused

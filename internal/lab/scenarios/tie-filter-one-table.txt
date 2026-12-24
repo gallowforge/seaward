@@ -1,0 +1,31 @@
+name: tie-filter-one-table
+about: Two input chains of one table at the same priority. The one made last runs first: it does not
+about: see a mark the other sets, the other sees the mark it sets, and its answer to a packet both
+about: stop is the one the sender gets.
+--- nft
+table inet fw {
+	chain older {
+		type filter hook input priority 0; policy accept;
+		tcp dport 22 meta mark set 0x1
+		meta mark 0x2 drop
+		tcp dport 80 drop
+		tcp dport 81 reject with tcp reset
+	}
+	chain newer {
+		type filter hook input priority 0; policy accept;
+		meta mark 0x1 drop
+		tcp dport 23 meta mark set 0x2
+		tcp dport 80 reject with tcp reset
+		tcp dport 81 drop
+	}
+}
+--- listen
+host tcp 0.0.0.0 22
+host tcp 0.0.0.0 23
+host tcp 0.0.0.0 80
+host tcp 0.0.0.0 81
+--- probes
+eth0 198.51.100.7 203.0.113.10 tcp 22 want:open
+eth0 198.51.100.7 203.0.113.10 tcp 23 want:silent
+eth0 198.51.100.7 203.0.113.10 tcp 80 want:refused
+eth0 198.51.100.7 203.0.113.10 tcp 81 want:silent

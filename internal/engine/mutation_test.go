@@ -71,23 +71,8 @@ func TestNatChainsOnInputRunAfterTheFilterChains(t *testing.T) {
 	}
 }
 
-// Two chains at one priority run in the order they were loaded.
-func TestChainsOfOnePriorityRunInTheOrderTheyWereLoaded(t *testing.T) {
-	h := machine(lis("0.0.0.0", 22, "sshd"))
-	rs := ruleset(
-		tbl("inet", "one", base("first", rules.HookInput, "filter", 0, rules.Accept, rule("first drop", v(rules.Drop)))),
-		tbl("inet", "two", base("second", rules.HookInput, "filter", 0, rules.Accept, rule("second drop", v(rules.Drop)))),
-		tbl("inet", "three", base("third", rules.HookInput, "filter", 0, rules.Accept, rule("third drop", v(rules.Drop)))),
-	)
-	r := Run(rs, h, probe(world, me, 22))
-	want(t, r, Filtered)
-	if d := decisive(t, r); d.Chain != "first" {
-		t.Fatalf("stopped by chain %s, want the one loaded first\n%s", d.Chain, trace(r))
-	}
-}
-
 // The nat chains of one hook all run at one place, and among themselves in the order of the
-// priorities they declare. A chain of another type at that place keeps the order it was loaded in.
+// priorities they declare. A chain of another type at that place runs first when it was made later.
 func TestNatChainsOfOneHookRunInTheirOwnOrder(t *testing.T) {
 	to := func(addr string) *rules.DNAT { return &rules.DNAT{Addr: ip(addr), Port: 80} }
 	h := withContainer(machine(), lis("0.0.0.0", 80, "nginx"))
@@ -102,16 +87,16 @@ func TestNatChainsOfOneHookRunInTheirOwnOrder(t *testing.T) {
 	}
 
 	// A nat chain that declares 50 still runs at -100, beside a filter chain that declares -100.
-	// The nat chain was loaded first, so the filter chain sees the packet after the rewrite.
-	rs = ruleset(tbl("ip", "mixed",
-		base("nat", rules.HookPrerouting, "nat", 50, rules.Accept, rule("rewrite", tcp(), dport(8080), to("172.17.0.2"))),
-		base("filter", rules.HookPrerouting, "filter", -100, rules.Accept, rule("drop what still goes to 8080", tcp(), dport(8080), v(rules.Drop))),
-	))
-	r = Run(rs, h, probe(world, me, 8080))
+	// Made first, the filter chain sees the packet after the rewrite; made last, before it.
+	nat := base("nat", rules.HookPrerouting, "nat", 50, rules.Accept, rule("rewrite", tcp(), dport(8080), to("172.17.0.2")))
+	filter := base("filter", rules.HookPrerouting, "filter", -100, rules.Accept, rule("drop what still goes to 8080", tcp(), dport(8080), v(rules.Drop)))
+	r = Run(ruleset(tbl("ip", "mixed", filter, nat)), h, probe(world, me, 8080))
 	want(t, r, Open)
 	if !r.Rewritten {
 		t.Fatalf("the packet was not rewritten\n%s", trace(r))
 	}
+	r = Run(ruleset(tbl("ip", "mixed", nat, filter)), h, probe(world, me, 8080))
+	want(t, r, Filtered)
 }
 
 // A network of two addresses (/31) has no broadcast address: its other address is the machine at

@@ -1,0 +1,22 @@
+name: tie-ingress
+about: Two ingress chains of one interface at the same priority, in one table. The one made last runs
+about: first.
+--- nft
+table netdev edge {
+	chain older {
+		type filter hook ingress device "eth0" priority 0; policy accept;
+		tcp dport 22 meta mark set 0x1
+		meta mark 0x2 drop
+	}
+	chain newer {
+		type filter hook ingress device "eth0" priority 0; policy accept;
+		meta mark 0x1 drop
+		tcp dport 23 meta mark set 0x2
+	}
+}
+--- listen
+host tcp 0.0.0.0 22
+host tcp 0.0.0.0 23
+--- probes
+eth0 198.51.100.7 203.0.113.10 tcp 22 want:open
+eth0 198.51.100.7 203.0.113.10 tcp 23 want:silent

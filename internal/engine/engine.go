@@ -31,11 +31,13 @@ type baseChain struct {
 	t   *rules.Table
 	c   *rules.Chain
 	eff int // effective priority
-	seq int // source order, the tie-break
+	seq int // source order
+
+	does deeds
 }
 
 // The kernel runs connection tracking at priority -200 on prerouting. Chains before it see a
-// packet with no connection yet.
+// packet with no connection yet; for a chain at that very priority see order.go.
 const prioConntrack = -200
 
 // natPriority is where every nat chain of a hook really runs. The kernel hangs all nat chains of
@@ -72,7 +74,7 @@ func New(rs *rules.Ruleset, h *host.Host) *Engine {
 			if c == nil || !c.Base {
 				continue
 			}
-			bc := baseChain{t: t, c: c, eff: c.Priority, seq: seq}
+			bc := baseChain{t: t, c: c, eff: c.Priority, seq: seq, does: deedsOf(t, c)}
 			if c.Type == "nat" {
 				bc.eff = natPriority(c.Hook)
 			}
@@ -82,15 +84,7 @@ func New(rs *rules.Ruleset, h *host.Host) *Engine {
 	}
 	for _, list := range e.hooks {
 		sort.SliceStable(list, func(i, j int) bool {
-			a, b := list[i], list[j]
-			if a.eff != b.eff {
-				return a.eff < b.eff
-			}
-			an, bn := a.c.Type == "nat", b.c.Type == "nat"
-			if an && bn && a.c.Priority != b.c.Priority {
-				return a.c.Priority < b.c.Priority
-			}
-			return a.seq < b.seq
+			return list[i].eff < list[j].eff // equal ones are put in order by runPlace
 		})
 	}
 	for i := range h.Interfaces {

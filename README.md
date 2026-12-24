@@ -157,9 +157,9 @@ To follow a packet rule by rule: seaward why 22 -f edge-1.snapshot
 
 ## Checked against the real kernel
 
-A model of a firewall is worth what the kernel says about it. Seaward's lab loads 81 written rulesets and 40 random ones into the real kernel, each inside a network namespace that is gone afterwards, sends 2,111 real packets through them and compares what happened with what the engine said. One difference fails the build, and so does a packet the engine leaves undecided. The scan is held to the same packets: a port the kernel answers on has to be a port the scan found by itself and calls reachable.
+A model of a firewall is worth what the kernel says about it. Seaward's lab loads 90 written rulesets and 40 random ones into the real kernel, each inside a network namespace that is gone afterwards, sends 2,136 real packets through them and compares what happened with what the engine said. One difference fails the build, and so does a packet the engine leaves undecided, except for 12 whose fate a listing of the rules does not hold: they hang on which of two chains was loaded last ([what it does not see](#what-it-does-not-see)). The scan is held to the same packets: a port the kernel answers on has to be a port the scan found by itself and calls reachable.
 
-Of the 81 written rulesets, 55 are in iptables syntax alone, 19 in nftables alone and 3 use both at once; the other 4 load no rules at all, one to show an empty ruleset and three to show where a listener is bound. 15 send IPv6 packets and 12 put containers behind Docker's kind of rules. Each also states what a person expects, so a wrong belief about the kernel fails the build as well as a wrong engine.
+Of the 90 written rulesets, 55 are in iptables syntax alone, 26 in nftables alone and 5 use both at once; the other 4 load no rules at all, one to show an empty ruleset and three to show where a listener is bound. 15 send IPv6 packets and 12 put containers behind Docker's kind of rules. Each also states what a person expects, so a wrong belief about the kernel fails the build as well as a wrong engine.
 
 Then CI does the same on whole machines, one with ufw and one with firewalld, where a real Docker publishes a port neither allows: real connections from outside have to do what Seaward said they would. [How it is tested](#how-it-is-tested) has the counts and the commands.
 
@@ -289,11 +289,11 @@ make verify
 
 | Suite | Count | Command | Where it runs |
 | --- | --- | --- | --- |
-| Go tests, with the race detector | 1,273 test cases pass in 7 packages; 1 more is skipped unless asked for, because it reads the machine it runs on | `go test -race ./...` | `make verify`, CI on Linux; without the race detector on macOS and on the oldest Go that `go.mod` allows |
+| Go tests, with the race detector | 1,281 test cases pass in 7 packages; 1 more is skipped unless asked for, because it reads the machine it runs on | `go test -race ./...` | `make verify`, CI on Linux; without the race detector on macOS and on the oldest Go that `go.mod` allows |
 | Fuzz targets | 7, for the parsers of iptables rules, ipsets, nftables JSON, sockets, ufw and the snapshot format; their saved inputs run as tests every time | `go test ./internal/nft -fuzz FuzzParseJSON` | on demand |
 | The demo page | 78 tests in 6 files, and the TypeScript check | `cd web && npm test` | `make verify`, CI |
 | The samples | 4 snapshots, each with the exit status its story calls for (3, 0, 0, 4) | `make samples` | `make verify`, CI |
-| The engine against the real kernel | 81 written rulesets, 40 random ones, 2,111 packets, no disagreement and no packet left undecided | `make lab` | CI job `kernel`, on a GitHub runner with `sudo` |
+| The engine against the real kernel | 90 written rulesets, 40 random ones, 2,136 packets, no disagreement, and 12 packets undecided where the rules do not say which chain was loaded last | `make lab` | CI job `kernel`, on a GitHub runner with `sudo` |
 | Whole machines | 2 runners, one with ufw and one with firewalld, a real Docker publishing past each, 3 ports compared with real connections from outside | the job `machine` in [ci.yml](.github/workflows/ci.yml) | CI |
 | No condition is dropped | every option of every rule in the fixtures has to be modelled or to surface as unknown | part of `go test ./internal/ipt ./internal/nft` | `make verify`, CI |
 
@@ -328,8 +328,8 @@ It writes one file, and only when asked to: the snapshot named after `-o`. It op
 
 | | How it is read | How it is proven |
 | --- | --- | --- |
-| nftables: the `ip`, `ip6` and `inet` families, ingress chains of `netdev` and `inet` tables, sets, maps, verdict maps | the JSON listing, with the text listing beside it | parser fixtures, and 22 rulesets on the real kernel |
-| iptables on the nf_tables backend (`iptables-nft`), IPv4 and IPv6 | `iptables-save`, settled rule by rule with nft's listing of the same tables | parser fixtures, and 57 rulesets and the 40 random ones on the real kernel |
+| nftables: the `ip`, `ip6` and `inet` families, ingress chains of `netdev` and `inet` tables, sets, maps, verdict maps | the JSON listing, with the text listing beside it | parser fixtures, and 31 rulesets on the real kernel |
+| iptables on the nf_tables backend (`iptables-nft`), IPv4 and IPv6 | `iptables-save`, settled rule by rule with nft's listing of the same tables | parser fixtures, and 60 rulesets and the 40 random ones on the real kernel |
 | iptables on the legacy backend (`iptables-legacy`) | `iptables-legacy-save`, beside the nf_tables rules when a machine has both | parser and collector tests from fixtures. Not part of the kernel run, whose runner uses the nf_tables backend |
 | ipset | `ipset save` | parser fixtures and fuzzing. Not part of the kernel run |
 | ufw | `ufw status verbose` for its list, the loaded rules for the verdict | parser tests, fuzzing, and a whole machine in CI |
@@ -344,6 +344,7 @@ Platforms. A scan runs on Linux. Reading a snapshot works on Linux and macOS, an
 - **Anything in front of the machine.** A cloud firewall, a security group, a router. Seaward says what this machine lets in, and every scan report says so.
 - **Parts of the kernel it does not model:** eBPF programs (XDP, tc, cgroup), IPVS, IPsec, policy routing beyond the main table, reverse-path filtering and the kernel's refusal of impossible source addresses. Replies are assumed to get out.
 - **Chains it does not follow.** nftables chains on an egress hook or in a bridge table are not walked rule by rule. A port whose packets pass one is reported as undecided, and the chain is named. The same goes for an ingress or egress chain whose interface the snapshot does not name: an older nft (1.0.9 is one) leaves it out of its JSON listing, so a snapshot taken with 0.1.1 or later also holds nft's text listing, which has it.
+- **Which of two tables was given its chain last.** The kernel runs chains of one hook by priority, and of two with the same priority the one loaded last. Inside one table the listing shows which that is; across tables it does not. When both orders end the same way, as they do for chains that only accept and drop, the answer stands. When they do not, say because two tables send one port to different places, the port is undecided and both chains are named. The same goes for a chain at -200, the priority of connection tracking.
 - **Container runtimes other than Docker.** Podman, containerd on its own, LXC and Kubernetes are not asked for their containers. The rules they load are read like any other rules, so a port they open is still found; the report does not name the container behind it. A network plugin that works in eBPF is not seen at all.
 - **Docker's nftables backend,** which Docker still marks experimental, has not been tested.
 - **Protocols other than TCP and UDP, in a scan.** A scan has rows for TCP and UDP ports. `seaward why 5000/sctp --from 198.51.100.7` follows one packet of SCTP, DCCP or UDP-Lite.

@@ -1,0 +1,34 @@
+name: tie-filter-mark-and-reject
+about: Two input chains at the same priority. The table loaded last runs first, so it does not see a
+about: mark the other sets, the other sees the mark it sets, and its answer to a packet both stop is
+about: the one the sender gets.
+about: A listing does not say which came last, so the engine may answer that it cannot tell.
+--- nft
+table inet older {
+	chain input {
+		type filter hook input priority 0; policy accept;
+		tcp dport 22 meta mark set 0x1
+		meta mark 0x2 drop
+		tcp dport 80 drop
+		tcp dport 81 reject with tcp reset
+	}
+}
+table inet newer {
+	chain input {
+		type filter hook input priority 0; policy accept;
+		meta mark 0x1 drop
+		tcp dport 23 meta mark set 0x2
+		tcp dport 80 reject with tcp reset
+		tcp dport 81 drop
+	}
+}
+--- listen
+host tcp 0.0.0.0 22
+host tcp 0.0.0.0 23
+host tcp 0.0.0.0 80
+host tcp 0.0.0.0 81
+--- probes
+eth0 198.51.100.7 203.0.113.10 tcp 22 want:open expect-undecided
+eth0 198.51.100.7 203.0.113.10 tcp 23 want:silent expect-undecided
+eth0 198.51.100.7 203.0.113.10 tcp 80 want:refused expect-undecided
+eth0 198.51.100.7 203.0.113.10 tcp 81 want:silent expect-undecided

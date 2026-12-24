@@ -275,6 +275,13 @@ interface, from one source address to one destination address and port.
    input and postrouting); a nat chain's declared priority only orders it among the other nat
    chains. Connection tracking starts at -200: a chain before it sees a packet with no connection
    yet, and a packet marked `notrack` there is never rewritten.
+   **Equal priorities** (`order.go`), on every hook: the kernel puts a chain it is handed in front
+   of the ones already at its priority, so the one made last runs first. All nat chains of a hook
+   hold one place, taken when the first of them was made. Inside a table the listing is in the
+   order the chains were made, which settles it. Across tables, and between a chain at -200 and
+   connection tracking, nothing in the listing says who came last: where the chains can get in each
+   other's way every possible order is walked, like the answers to an `Unknown` (step 4), and an
+   order that changes nothing is not mentioned.
 2. **Routing.** If the destination is now one of this machine's addresses, the packet goes to
    input. A destination in `127.0.0.0/8` arriving from outside is dropped unless `route_localnet`
    is set for the arriving interface. Otherwise it is forwarded: that needs forwarding switched on
