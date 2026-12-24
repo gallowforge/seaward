@@ -153,4 +153,6 @@ All of them are loops whose step or end the mutant took away. In the program its
 
 ## In CI
 
-[`mutation.yml`](../.github/workflows/mutation.yml) runs `make mutation` once a week and whenever it is started by hand, with the same scope, the same limits and the same floor as the local run, and keeps `bin/mutation.json` as an artifact. It is a workflow of its own, so the checks that run on every push are no slower for it.
+[`mutation.yml`](../.github/workflows/mutation.yml) runs `make mutation` once a week and whenever it is started by hand, with the same limits and the same floor as the local run. It is a workflow of its own, so the checks that run on every push are no slower for it.
+
+The one difference from the local run: in CI it is two jobs side by side. A runner is three to four times slower than a desktop, and all seven packages in one job took 53 minutes of the hour a job is allowed. So one job takes `engine`, `host`, `ipt`, `nft` and `rules`, and the other `scan` and `snapshot`, each with `make mutation MUTATION_SCOPE="..."`. Every package is in one of them. Each half is held to the floor of the whole, 96%; with the result above the halves stand at 97.58% and 96.87%. Each keeps its `bin/mutation.json` as an artifact, `mutation-report-engine` and `mutation-report-scan`.
