@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.3
+
+No change to the tool or to what a scan decides. Three statements in the documents said more
+than the code does, and two of them are tests now.
+
+- **The README's split of the written rulesets adds up.** It read "57 are in iptables syntax, 22
+  in nftables and 3 use both at once", which counts the three mixed ones twice and makes 82 of 81
+  files. The split is 55 in iptables syntax alone, 19 in nftables alone, 3 in both and 4 that load
+  no rules at all. `go test ./internal/lab -run TestLabMix` counts it, with the 15 that send IPv6
+  packets and the 12 that have containers, and fails when the README stops being true.
+- **DESIGN.md says one thing about the lab's snapshot.** One paragraph said the lab takes it "with
+  the real collector" and another that it uses a copy of the listings. The second is right: the
+  lab's script runs the collector's commands for the rules, the sockets, the addresses, the routes
+  and the sysctls, and writes Docker's sections itself. A test now holds each of those commands to
+  the collector's own script, word for word.
+- **`SEAWARD_LAB_KEEP` keeps the snapshot.** DESIGN.md said it keeps "each scenario's script,
+  snapshot and results". It keeps each scenario's snapshot, as `<name>.snapshot`, in a directory
+  that has to exist.
+
 ## 0.1.2
 
 No change to what a scan decides about a port. One exit status is fixed, and the build, the

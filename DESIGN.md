@@ -101,7 +101,7 @@ what it could not see.
 
 The collector exists twice and the two must stay in step: `Collect` in Go, and `Script`, the same
 list as a POSIX shell script for a machine nobody wants to put a binary on. (The kernel lab takes
-its snapshots with a third copy of the rule listings, in `internal/lab/script.go`.) Both set `LC_ALL=C`,
+its snapshots with a third copy of part of the list, in `internal/lab/script.go`.) Both set `LC_ALL=C`,
 give each command five seconds, and drop `DOCKER_HOST`, `DOCKER_CONTEXT` and `DOCKER_CONFIG` so the
 snapshot describes this machine and never a remote one. The only values that travel from command
 output into a command line are container ids (hex only), a container's process id (digits only) and
@@ -512,9 +512,14 @@ only: a snapshot pasted into it stays in the tab.
 A scenario is a ruleset, a set of listeners and a list of probes. The lab builds it for real inside
 network namespaces that vanish when the test ends: a `host` namespace with the rules and listeners,
 a `peer` namespace on the other end of a virtual cable playing the internet, and where needed a
-`ctr` namespace behind a bridge playing a container. It takes a snapshot there with the real
-collector, sends every probe as a real packet, and records what happened: connected, refused, or
-silence. Then the engine reads the snapshot and predicts each probe. Any difference fails the test.
+`ctr` namespace behind a bridge playing a container. It takes a snapshot there with its own script
+(`internal/lab/script.go`), not with the collector. The script runs the collector's commands for
+the iptables version, `iptables-save`, `ip6tables-save`, both nft listings, `ss`, the addresses, the
+routes and the sysctls; it leaves out the legacy tables, ipset, ufw and firewalld, which no scenario
+uses; and it writes Docker's sections itself, because the container is a namespace and no Docker
+runs. The lab then sends every probe as a real packet and records what happened: connected, refused,
+or silence. Last, the engine reads the snapshot and predicts each probe. Any difference fails the
+test.
 
 The scan is held against the kernel as well (`Unasked`). A probe names its port and its sender; a
 scan has to find both by itself. So for every probe the kernel answered, sent to one of the
@@ -552,7 +557,7 @@ those as well.
 | `SEAWARD_LAB_SEED=S` | the seed for them; a failure prints the seed that reproduces it |
 | `SEAWARD_LAB_ONLY=regexp` | run only the scenarios whose name matches |
 | `SEAWARD_LAB_WORKERS=N` | scenarios at once (default: the CPUs, at most 12) |
-| `SEAWARD_LAB_KEEP=dir` | keep each scenario's script, snapshot and results |
+| `SEAWARD_LAB_KEEP=dir` | keep each scenario's snapshot in that directory, which has to exist, as `<name>.snapshot` |
 | `SEAWARD_LAB_SUMMARY=path` | write the totals as JSON |
 | `SEAWARD_LAB_TIMEOUT_MS` | how long a probe waits before it counts as silent (default 900) |
 

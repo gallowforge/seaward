@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/gallowforge/seaward/internal/engine"
+	"github.com/gallowforge/seaward/internal/snapshot"
 )
 
 // TestMain turns the test binary into the lab helper when the script runs it as one.
@@ -286,6 +287,44 @@ func TestScriptContainer(t *testing.T) {
 	}
 }
 
+// The lab writes its snapshot with a script of its own, and DESIGN.md says that script runs the
+// collector's commands. Here that is held true: each command the lab's script runs for a section
+// has to stand, word for word, in the collector's shell script under the same section name.
+func TestScriptRunsTheCollectorsCommands(t *testing.T) {
+	sc, err := ParseScenario("sample.txt", sample)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lab, collector := Script(sc, ScriptOptions{TimeoutMS: 500}), snapshot.Script()
+	n := 0
+	for _, line := range strings.Split(lab, "\n") {
+		cmd, ok := strings.CutPrefix(line, "lab_sec ")
+		if !ok || strings.HasPrefix(cmd, "'docker-ss ") || strings.HasPrefix(cmd, "sysctl ") {
+			continue
+		}
+		n++
+		if !strings.Contains(collector, " "+cmd) {
+			t.Errorf("the lab runs %q, and the collector's script has no such section and command", cmd)
+		}
+	}
+	if n != 9 {
+		t.Errorf("%d sections compared, want 9", n)
+	}
+	// The sysctl section is one shell function in the lab and two commands in the collector.
+	for _, cmd := range []string{
+		`sysctl net.ipv4.ip_forward net.ipv6.conf.all.forwarding`,
+		`sysctl -a -r 'net\.ipv4\.conf\..*\.route_localnet'`,
+	} {
+		if !strings.Contains(lab, cmd) || !strings.Contains(collector, cmd) {
+			t.Errorf("%q is not in both scripts", cmd)
+		}
+	}
+	// Inside a container both list the sockets with the same ss.
+	if !strings.Contains(lab, "ip netns exec ctr ss -Htulpn") || !strings.Contains(collector, "-n ss -Htulpn") {
+		t.Error("the container's sockets are not listed with ss -Htulpn in both scripts")
+	}
+}
+
 func TestGenerate(t *testing.T) {
 	a, b := Generate(7, 20), Generate(7, 20)
 	if !reflect.DeepEqual(a, b) {
@@ -342,6 +381,50 @@ func TestLabSize(t *testing.T) {
 	if len(written) != scenarios || len(random) != rulesets || n != probes {
 		t.Errorf("a kernel run is %d scenarios, %d random rulesets and %d probes; README.md, CHANGELOG.md and this test say %d, %d and %d",
 			len(written), len(random), n, scenarios, rulesets, probes)
+	}
+}
+
+// What the written scenarios are made of is quoted in the README too: how many are in iptables
+// syntax alone (ip6tables counts as iptables), how many in nftables alone, how many use both at
+// once and how many load no rules at all, then how many send an IPv6 packet and how many put a
+// container behind the host. The four kinds add up to the number of files.
+func TestLabMix(t *testing.T) {
+	const iptables, nft, both, none, ipv6, containers = 55, 19, 3, 4, 15, 12
+	written, err := LoadScenarios("scenarios")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got [6]int
+	for _, sc := range written {
+		ipt := sc.IPTables != "" || sc.IP6Tables != ""
+		switch {
+		case ipt && sc.NFT != "":
+			got[2]++
+		case ipt:
+			got[0]++
+		case sc.NFT != "":
+			got[1]++
+		default:
+			got[3]++
+		}
+		for _, p := range sc.Probes {
+			if p.Src.Is6() {
+				got[4]++
+				break
+			}
+		}
+		if sc.Containers > 0 {
+			got[5]++
+		}
+	}
+	t.Logf("%d iptables alone, %d nftables alone, %d both, %d no rules, %d with IPv6 packets, %d with containers",
+		got[0], got[1], got[2], got[3], got[4], got[5])
+	if got != [6]int{iptables, nft, both, none, ipv6, containers} {
+		t.Errorf("the written scenarios are %d in iptables syntax alone, %d in nftables alone, %d in both and %d with no rules, %d send IPv6 packets and %d have containers; README.md and this test say %d, %d, %d, %d, %d and %d",
+			got[0], got[1], got[2], got[3], got[4], got[5], iptables, nft, both, none, ipv6, containers)
+	}
+	if got[0]+got[1]+got[2]+got[3] != len(written) {
+		t.Errorf("the four kinds add up to %d, and there are %d scenario files", got[0]+got[1]+got[2]+got[3], len(written))
 	}
 }
 

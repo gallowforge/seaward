@@ -159,7 +159,7 @@ To follow a packet rule by rule: seaward why 22 -f edge-1.snapshot
 
 A model of a firewall is worth what the kernel says about it. Seaward's lab loads 81 written rulesets and 40 random ones into the real kernel, each inside a network namespace that is gone afterwards, sends 2,111 real packets through them and compares what happened with what the engine said. One difference fails the build, and so does a packet the engine leaves undecided. The scan is held to the same packets: a port the kernel answers on has to be a port the scan found by itself and calls reachable.
 
-Of the 81 written rulesets, 57 are in iptables syntax, 22 in nftables and 3 use both at once; 15 send IPv6 packets and 12 put containers behind Docker's kind of rules. Each also states what a person expects, so a wrong belief about the kernel fails the build as well as a wrong engine.
+Of the 81 written rulesets, 55 are in iptables syntax alone, 19 in nftables alone and 3 use both at once; the other 4 load no rules at all, one to show an empty ruleset and three to show where a listener is bound. 15 send IPv6 packets and 12 put containers behind Docker's kind of rules. Each also states what a person expects, so a wrong belief about the kernel fails the build as well as a wrong engine.
 
 Then CI does the same on whole machines, one with ufw and one with firewalld, where a real Docker publishes a port neither allows: real connections from outside have to do what Seaward said they would. [How it is tested](#how-it-is-tested) has the counts and the commands.
 
@@ -289,7 +289,7 @@ make verify
 
 | Suite | Count | Command | Where it runs |
 | --- | --- | --- | --- |
-| Go tests, with the race detector | 1,135 test cases pass in 7 packages; 1 more is skipped unless asked for, because it reads the machine it runs on | `go test -race ./...` | `make verify`, CI on Linux; without the race detector on macOS and on the oldest Go that `go.mod` allows |
+| Go tests, with the race detector | 1,137 test cases pass in 7 packages; 1 more is skipped unless asked for, because it reads the machine it runs on | `go test -race ./...` | `make verify`, CI on Linux; without the race detector on macOS and on the oldest Go that `go.mod` allows |
 | Fuzz targets | 7, for the parsers of iptables rules, ipsets, nftables JSON, sockets, ufw and the snapshot format; their saved inputs run as tests every time | `go test ./internal/nft -fuzz FuzzParseJSON` | on demand |
 | The demo page | 78 tests in 6 files, and the TypeScript check | `cd web && npm test` | `make verify`, CI |
 | The samples | 4 snapshots, each with the exit status its story calls for (3, 0, 0, 4) | `make samples` | `make verify`, CI |
@@ -297,7 +297,7 @@ make verify
 | Whole machines | 2 runners, one with ufw and one with firewalld, a real Docker publishing past each, 3 ports compared with real connections from outside | the job `machine` in [ci.yml](.github/workflows/ci.yml) | CI |
 | No condition is dropped | every option of every rule in the fixtures has to be modelled or to surface as unknown | part of `go test ./internal/ipt ./internal/nft` | `make verify`, CI |
 
-`go test ./internal/lab -run TestLabSize -v` counts the rulesets and the packets of a kernel run without running it, on any Linux and without root, and fails when the figures above stop being true. The 78 page tests are counted by `npm test` in its last lines; the Go cases by `go test -race -count=1 -json ./... | grep -c '"Action":"pass".*"Test":'`.
+`go test ./internal/lab -run 'TestLabSize|TestLabMix' -v` counts the rulesets and the packets of a kernel run, and what the written rulesets are made of, without running it, on any Linux and without root, and fails when the figures above stop being true. The 78 page tests are counted by `npm test` in its last lines; the Go cases by `go test -race -count=1 -json ./... | grep -c '"Action":"pass".*"Test":'`.
 
 The kernel run and the whole machines need root on a machine that may be changed, so they are CI's: the runner is Ubuntu 24.04 with its own nftables, iptables and Docker, and the kernel job prints the kernel and tool versions it ran against. The firewalld machine has to download firewalld first; when the runner cannot reach its package mirror that one job is allowed to fail without failing the run, and it still shows red.
 
