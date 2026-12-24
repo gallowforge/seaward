@@ -370,7 +370,7 @@ The kernel shows its packet rules to root only. Without root Seaward lists what 
 
 ## Contributing
 
-Issues and pull requests are welcome. A new case is best sent as a scenario file in `internal/lab/scenarios/`, where the kernel settles it. `make verify` is what CI will run on it first.
+Issues and pull requests are welcome. A new case is best sent as a scenario file in `internal/lab/scenarios/`, where the kernel settles it. `make verify` is what CI will run on it first. [CONTRIBUTING.md](CONTRIBUTING.md) has the rest: what you need, where things are, how the tests are organised and what a change needs before it is merged.
 
 ## Security, changelog, licence
 

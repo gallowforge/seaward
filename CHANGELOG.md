@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-No change to the tool or to what a scan decides. The tests are held to a harder measure.
+No change to the tool or to what a scan decides. The tests are held to a harder measure, and there
+is a guide for contributors.
 
 - **Mutation testing.** `make mutation` changes the code that reads rules and decides in one small
   way at a time, 3,087 ways in all, and runs the tests against each. The first run found 596
@@ -11,6 +12,9 @@ No change to the tool or to what a scan decides. The tests are held to a harder 
   them, and the score went from 80.02% to 97.23%. [docs/mutation-testing.md](docs/mutation-testing.md)
   has the run and the reason for each of the 84 changes that are left. The workflow `mutation`
   repeats it once a week.
+- **[CONTRIBUTING.md](CONTRIBUTING.md)** says what is welcome and what is not, what a first change
+  needs, how the tests are organised, what CI runs, and what has to be true before a change is
+  merged.
 
 ## 0.1.3
 
