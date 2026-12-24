@@ -1,6 +1,6 @@
 name: pages
 
-# The live demo at https://gallowforge.github.io/seaward/: the page as a static site, with
+# The live demo at https://gallowforge.dev/seaward/: the page as a static site, with
 # the engine itself compiled to WebAssembly, reading a snapshot inside the visitor's tab.
 # Nothing a visitor pastes leaves their browser: the page has no server to send it to.
 # It goes out only from a commit on main that ci has passed; release.yml starts it again

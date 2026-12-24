@@ -7,14 +7,14 @@ One read-only command for a Linux server: it reads the firewall rules the kernel
 [![Licence](https://img.shields.io/github/license/gallowforge/seaward)](LICENSE)
 [![Go Reference](https://pkg.go.dev/badge/github.com/gallowforge/seaward.svg)](https://pkg.go.dev/github.com/gallowforge/seaward)
 
-<a href="https://gallowforge.github.io/seaward/">
+<a href="https://gallowforge.dev/seaward/">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.webp">
     <img src="docs/readme/hero-light.webp" alt="The Seaward demo page reading a sample server: its headline says 7 ports can be reached from outside and ufw allows only 4 of them, beside a panel that counts 13 ports, 7 reachable and 3 exposed." width="840">
   </picture>
 </a>
 
-<p align="center"><a href="https://gallowforge.github.io/seaward/"><b>Live demo</b></a> &nbsp;·&nbsp; <a href="#quickstart"><b>Quickstart</b></a> &nbsp;·&nbsp; <a href="#how-it-works">How it works</a> &nbsp;·&nbsp; <a href="#how-it-is-tested">How it is tested</a> &nbsp;·&nbsp; <a href="#limits">Limits</a> &nbsp;·&nbsp; <a href="DESIGN.md">Design notes</a> &nbsp;·&nbsp; <a href="SECURITY.md">Security</a></p>
+<p align="center"><a href="https://gallowforge.dev/seaward/"><b>Live demo</b></a> &nbsp;·&nbsp; <a href="#quickstart"><b>Quickstart</b></a> &nbsp;·&nbsp; <a href="#how-it-works">How it works</a> &nbsp;·&nbsp; <a href="#how-it-is-tested">How it is tested</a> &nbsp;·&nbsp; <a href="#limits">Limits</a> &nbsp;·&nbsp; <a href="DESIGN.md">Design notes</a> &nbsp;·&nbsp; <a href="SECURITY.md">Security</a></p>
 
 A firewall manager shows you a list: these ports are allowed, the rest are denied. The kernel never reads that list. It reads the rules that are loaded, and other programs load rules of their own. Docker is the best-known case: a container started with `-p 5432:5432` answers the whole internet on a server where ufw denies everything but ssh, because Docker's rules rewrite the packet's destination to the container. From there it is forwarded, and the INPUT chain, where ufw keeps its list, never sees it.
 
@@ -68,7 +68,7 @@ To follow a packet rule by rule: seaward why 5432 -f shop-1.snapshot
 
 The same report in the demo page, where every port is a lane drawn from open water to the service behind it and the shoreline is the firewall:
 
-<a href="https://gallowforge.github.io/seaward/">
+<a href="https://gallowforge.dev/seaward/">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/chart-dark.webp">
     <img src="docs/readme/chart-light.webp" alt="The chart of the sample server: ports 5432, 6379 and 8081 are drawn as lanes that cross the shoreline although ufw says not allowed, followed by the ports ufw allows, one that only one address range reaches, one nothing listens on and one the firewall stops." width="840">
@@ -98,7 +98,7 @@ gets through  198.51.100.20 -> 203.0.113.10
 
 In the page, opening a lane draws the same passage. This is port 5432, the database Docker publishes past ufw: the rule that rewrites the destination, the routing decision that forwards the packet, and the rule that accepts it.
 
-<a href="https://gallowforge.github.io/seaward/#tcp-5432">
+<a href="https://gallowforge.dev/seaward/#tcp-5432">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/passage-dark.webp">
     <img src="docs/readme/passage-light.webp" alt="The passage of one packet to port 5432 in eight numbered steps: a rule in Docker's nat chain rewrites the destination to 172.18.0.2:5432, the packet is forwarded, a rule in the filter chain DOCKER accepts it and the container receives it. Each rule is quoted as it is loaded." width="840">
@@ -109,7 +109,7 @@ In the page, opening a lane draws the same passage. This is port 5432, the datab
 
 Some rules look inside the packet, and some hang on a set that could not be read. Seaward does not guess at those. It follows both answers: when they end the same way the result stands, and when they do not the port is reported as undecided, with the rule it hangs on. Run without root, it says the rules could not be read and decides nothing. It does not show you an empty firewall.
 
-<a href="https://gallowforge.github.io/seaward/">
+<a href="https://gallowforge.dev/seaward/">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/unread-dark.webp">
     <img src="docs/readme/unread-light.webp" alt="The same server read without root. The headline says the firewall rules could not be read, so nothing is decided, and the panel counts 12 ports, 0 reachable and 12 undecided." width="840">
@@ -148,7 +148,7 @@ of it (a cloud firewall, a router) is not seen.
 To follow a packet rule by rule: seaward why 22 -f edge-1.snapshot
 ```
 
-<a href="https://gallowforge.github.io/seaward/">
+<a href="https://gallowforge.dev/seaward/">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/gateway-dark.webp">
     <img src="docs/readme/gateway-light.webp" alt="The chart of the gateway seen from the internet: ssh is a broken lane for the set admins only, the monitoring port is stopped at the shoreline and reached by VPN peers only, and two ports lead to another machine on the LAN." width="840">
@@ -165,7 +165,7 @@ Then CI does the same on whole machines, one with ufw and one with firewalld, wh
 
 ## Read a server from your laptop
 
-`seaward snapshot` saves what a scan reads as one text file: the rules, the listeners, the addresses and routes, Docker's published ports. Read it anywhere with `seaward scan -f`, on Linux or macOS, or drop it on the [demo page](https://gallowforge.github.io/seaward/), where the same engine runs in your browser and the file never leaves it. For a server you would rather not put a binary on, `seaward snapshot --script` prints the collector as a plain shell script of about 140 lines, to read before you run it.
+`seaward snapshot` saves what a scan reads as one text file: the rules, the listeners, the addresses and routes, Docker's published ports. Read it anywhere with `seaward scan -f`, on Linux or macOS, or drop it on the [demo page](https://gallowforge.dev/seaward/), where the same engine runs in your browser and the file never leaves it. For a server you would rather not put a binary on, `seaward snapshot --script` prints the collector as a plain shell script of about 140 lines, to read before you run it.
 
 ```bash
 sudo seaward snapshot -o server.snapshot      # on the server
@@ -187,7 +187,7 @@ A port scan and Seaward answer different questions and go well together. The sca
 
 ## Quickstart
 
-The quickest look is the [live demo](https://gallowforge.github.io/seaward/): the real engine in a browser tab, on four sample machines or a snapshot of your own.
+The quickest look is the [live demo](https://gallowforge.dev/seaward/): the real engine in a browser tab, on four sample machines or a snapshot of your own.
 
 To run it on a server, take the binary for your system from the [releases page](https://github.com/gallowforge/seaward/releases/latest): `seaward-linux-amd64`, `seaward-linux-arm64`, `seaward-darwin-arm64` or `seaward-darwin-amd64`, with their checksums in `SHA256SUMS`.
 
@@ -201,7 +201,7 @@ sudo seaward scan            # every port, who can reach it, and the rule that d
 sudo seaward why 5432        # one packet to one port, rule by rule
 ```
 
-The kernel shows its packet rules to root only, which is why a scan wants `sudo`. With Go 1.24 or newer, `go install github.com/gallowforge/seaward/cmd/seaward@latest` builds the same command.
+The kernel shows its packet rules to root only, which is why a scan wants `sudo`. With [Homebrew](https://brew.sh), on Linux or macOS, `brew install gallowforge/tap/seaward` installs the same release binary; `sudo` does not look in Homebrew's folder, so a scan is then `sudo "$(command -v seaward)" scan`. With Go 1.24 or newer, `go install github.com/gallowforge/seaward/cmd/seaward@latest` builds the same command.
 
 ### No server at hand
 
@@ -376,4 +376,4 @@ Issues and pull requests are welcome. A new case is best sent as a scenario file
 
 [SECURITY.md](SECURITY.md) has the threat model, what a snapshot holds and how to report a problem. [CHANGELOG.md](CHANGELOG.md) has every release. The licence is [MIT](LICENSE).
 
-Made by Ali Husain: [gallowforge.github.io](https://gallowforge.github.io)
+Made by Ali Husain: [gallowforge.dev](https://gallowforge.dev)
