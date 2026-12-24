@@ -289,7 +289,7 @@ make verify
 
 | Suite | Count | Command | Where it runs |
 | --- | --- | --- | --- |
-| Go tests, with the race detector | 1,137 test cases pass in 7 packages; 1 more is skipped unless asked for, because it reads the machine it runs on | `go test -race ./...` | `make verify`, CI on Linux; without the race detector on macOS and on the oldest Go that `go.mod` allows |
+| Go tests, with the race detector | 1,273 test cases pass in 7 packages; 1 more is skipped unless asked for, because it reads the machine it runs on | `go test -race ./...` | `make verify`, CI on Linux; without the race detector on macOS and on the oldest Go that `go.mod` allows |
 | Fuzz targets | 7, for the parsers of iptables rules, ipsets, nftables JSON, sockets, ufw and the snapshot format; their saved inputs run as tests every time | `go test ./internal/nft -fuzz FuzzParseJSON` | on demand |
 | The demo page | 78 tests in 6 files, and the TypeScript check | `cd web && npm test` | `make verify`, CI |
 | The samples | 4 snapshots, each with the exit status its story calls for (3, 0, 0, 4) | `make samples` | `make verify`, CI |
