@@ -6,7 +6,7 @@ A mutation run changes the code in one small way at a time (a `<` into a `<=`, a
 
 | | |
 | --- | --- |
-| Tool | [Gremlins](https://github.com/go-gremlins/gremlins) v0.10.1. `make mutation` builds it into `bin/` at that version; it is not a dependency of the module. |
+| Tool | [Gremlins](https://github.com/go-gremlins/gremlins) v0.10.1. `make mutation` builds it into `.mutation/` at that version; it is not a dependency of the module. |
 | Command | `make mutation` |
 | Scope | The packages that read rules and decide: `internal/engine`, `internal/ipt`, `internal/nft`, `internal/scan` and `internal/snapshot`, with `internal/rules` and `internal/host`, the two models they share, which are types and little else. |
 | Not in scope | `internal/lab`, which is the harness of the kernel run and not part of the tool; `cmd/seaward` and `cmd/seaward-wasm`, the command line and the entry point of the demo; and the page under `web/`, which is TypeScript. |
@@ -17,10 +17,12 @@ A mutation run changes the code in one small way at a time (a `<` into a `<=`, a
 | Time | 12 to 17 minutes on a desktop |
 | The floor | The run fails when the score is under 96%. `make mutation MUTATION_FLOOR=90` sets another floor. |
 
-The report is written to `bin/mutation.json`. One mutant can be run again alone with the id the report gives it:
+**What keeps a mutant in bounds.** A mutant is code that nobody has read, running with your rights: a step that deletes a folder of its own can become one that deletes `/tmp`. [`scripts/mutation-sandbox.sh`](../scripts/mutation-sandbox.sh) runs Gremlins in a bubblewrap sandbox. The file system is read-only there, except for `.mutation/tree/`, a copy of the clone that stands in the clone's place. `/tmp`, `/var/tmp`, `/run` and every home folder are private and start empty. There is no network, no process but its own, and none of your environment variables but `PATH` and `TERM`. Without such a sandbox, on macOS included, `make mutation` refuses to start. On GitHub it runs directly, because the machine is thrown away afterwards. [`scripts/mutation-sandbox-test.sh`](../scripts/mutation-sandbox-test.sh) plants a step that deletes `/tmp`, the home folder, the folder above the clone and the clone, and checks that all four survive.
+
+The report is written to `.mutation/mutation.json`, which the sandbox leaves in `.mutation/tree/`. One mutant can be run again alone with the id the report gives it:
 
 ```bash
-bin/gremlins unleash --mutant 'internal/scan/vantage.go:within:CONDITIONALS_BOUNDARY#1' ./internal/scan
+make mutation MUTANT='internal/scan/vantage.go:within:CONDITIONALS_BOUNDARY#1' MUTATION_SCOPE=./internal/scan
 ```
 
 ## The result
@@ -155,4 +157,4 @@ All of them are loops whose step or end the mutant took away. In the program its
 
 [`mutation.yml`](../.github/workflows/mutation.yml) runs `make mutation` once a week and whenever it is started by hand, with the same limits and the same floor as the local run. It is a workflow of its own, so the checks that run on every push are no slower for it.
 
-The one difference from the local run: in CI it is two jobs side by side. A runner is three to four times slower than a desktop, and all seven packages in one job took 53 minutes of the hour a job is allowed. So one job takes `engine`, `host`, `ipt`, `nft` and `rules`, and the other `scan` and `snapshot`, each with `make mutation MUTATION_SCOPE="..."`. Every package is in one of them. Each half is held to the floor of the whole, 96%; with the result above the halves stand at 97.58% and 96.87%. Each keeps its `bin/mutation.json` as an artifact, `mutation-report-engine` and `mutation-report-scan`.
+The one difference from the local run: in CI it is two jobs side by side. A runner is three to four times slower than a desktop, and all seven packages in one job took 53 minutes of the hour a job is allowed. So one job takes `engine`, `host`, `ipt`, `nft` and `rules`, and the other `scan` and `snapshot`, each with `make mutation MUTATION_SCOPE="..."`. Every package is in one of them. Each half is held to the floor of the whole, 96%; with the result above the halves stand at 97.58% and 96.87%. Each keeps its `.mutation/mutation.json` as an artifact, `mutation-report-engine` and `mutation-report-scan`.

@@ -84,7 +84,7 @@ go test -run TestPredFind ./internal/scan
 | The engine against the real kernel | `internal/lab`, behind the build tag `kernel`. | `make lab` | Linux with `iptables`, `nft`, `ip` and `unshare`, and either unprivileged user namespaces or `SEAWARD_LAB_SUDO=1` |
 | Whole machines | The job `machine` in [ci.yml](.github/workflows/ci.yml): ufw or firewalld switched on, a real Docker, real connections from outside. | CI only | root on a machine that may be changed |
 | The collector on this machine | One test in `internal/snapshot` that runs the real listing commands. It is skipped unless asked for. | `SEAWARD_LIVE_COLLECT=1 go test ./internal/snapshot -run Live` | Linux |
-| Mutation testing | Small changes to the code that reads rules and decides, each of which a test must notice. Tests written for it are in `mutation_test.go` and `mutation_internal_test.go`. | `make mutation` | nothing |
+| Mutation testing | Small changes to the code that reads rules and decides, each of which a test must notice. Tests written for it are in `mutation_test.go` and `mutation_internal_test.go`. | `make mutation` | Linux with bubblewrap |
 
 `make lab` changes nothing outside its namespaces: every ruleset is built inside a new network namespace that starts with a loopback interface and nothing else. It does ask the kernel to load the netfilter modules its rulesets use. One scenario alone:
 
@@ -94,7 +94,9 @@ SEAWARD_LAB_ONLY='^ctstate-new$' SEAWARD_LAB_RANDOM=0 make lab
 
 `go test ./internal/lab -run 'TestLabSize|TestLabMix' -v` counts the rulesets and packets of a kernel run without running it, on any Linux and without root.
 
-`make mutation` builds Gremlins v0.10.1 into `bin/`, takes about a quarter of an hour, and fails when fewer than 96% of the mutants are killed. It runs the Go tests of seven packages and nothing that needs root: the kernel lab and the whole machines take no part in it. [docs/mutation-testing.md](docs/mutation-testing.md) has the last result and the reason for every mutant that is left. When a change adds logic, run it, and either kill what survives in your lines or add the reason to that page.
+`make mutation` builds Gremlins v0.10.1 into `.mutation/`, takes about a quarter of an hour, and fails when fewer than 96% of the mutants are killed. It runs the Go tests of seven packages and nothing that needs root: the kernel lab and the whole machines take no part in it. [docs/mutation-testing.md](docs/mutation-testing.md) has the last result and the reason for every mutant that is left. When a change adds logic, run it, and either kill what survives in your lines or add the reason to that page.
+
+**A changed step can delete files.** The run executes code that nobody has read, with your rights. So it happens in a sandbox, [scripts/mutation-sandbox.sh](scripts/mutation-sandbox.sh): the file system is read-only, `/tmp` and every home folder are private and empty, there is no network, and the one folder it can change is a copy of the clone in `.mutation/tree/`. That needs Linux with bubblewrap installed. Where there is no sandbox, macOS included, `make mutation` refuses to start; run the `mutation` workflow in your fork instead. Do not run Gremlins without the sandbox.
 
 ## What CI runs
 

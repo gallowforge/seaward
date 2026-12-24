@@ -47,4 +47,5 @@ jobs:
         if: always()
         with:
           name: mutation-report-${{ matrix.half }}
-          path: bin/mutation.json
+          path: .mutation/mutation.json
+          include-hidden-files: true

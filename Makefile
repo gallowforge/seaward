@@ -12,15 +12,17 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X github.com/gallowforge/seaward/internal/snapshot.Version=$(VERSION:v%=%)
 TARGETS := linux/amd64 linux/arm64 darwin/arm64 darwin/amd64
 export CGO_ENABLED = 0
-# The tool for `make mutation`, at one version. It is built into bin/ and is no dependency of the module.
+# The tool for `make mutation`, at one version. It is built into .mutation/ and is no dependency of the module.
 GREMLINS := github.com/go-gremlins/gremlins/cmd/gremlins@v0.10.1
 # The score under which `make mutation` fails.
 MUTATION_FLOOR ?= 96
 # The packages it changes: everything that reads rules and decides. internal/lab is left out; its
 # tests that matter need root and the kernel.
 MUTATION_SCOPE := ./internal/engine ./internal/host ./internal/ipt ./internal/nft ./internal/rules ./internal/scan ./internal/snapshot
+# The one mutant to run when it should not be all of them.
+MUTANT ?=
 
-.PHONY: all build verify fmt test cross samples script lab demo pages release shots mutation
+.PHONY: all build verify fmt test cross samples script lab demo pages release shots mutation sandbox
 
 all: build
 
@@ -29,7 +31,7 @@ build:
 
 # One command for what CI's first job checks. The kernel lab and the two whole machines are jobs
 # of their own in .github/workflows/ci.yml: they need root on a machine that may be changed.
-verify: fmt test cross samples script pages
+verify: fmt test cross samples script pages sandbox
 	@echo 'verify: every check passed'
 
 # gofmt is asked on a line of its own, so that gofmt failing (a file it cannot parse) fails the
@@ -96,14 +98,21 @@ release:
 shots: build demo
 	cd docs/readme/src && npm ci --no-audit --no-fund && node shots.mjs
 
+# Shows that a changed step cannot get out of the sandbox `make mutation` runs in. Status 77: no sandbox can be made
+# on this machine, so there is nothing to test, and `make mutation` refuses to start.
+sandbox:
+	@scripts/mutation-sandbox-test.sh || test $$? -eq 77
+
 # Changes the code in one small way at a time and runs the tests of the changed package against
 # each change. It takes about a quarter of an hour and belongs to no other target; it is a workflow of its own
 # in CI. A change can make a loop that never ends, so each run of the tests is stopped after two
 # minutes at most and when it holds more than 1 GB of memory. docs/mutation-testing.md has the
 # last result and every change that is left.
+# A changed step can delete files, so Gremlins only ever runs through scripts/mutation-sandbox.sh.
 mutation:
-	GOBIN="$(CURDIR)/bin" go install $(GREMLINS)
-	GOMEMLIMIT=1GiB nice -n 10 bin/gremlins unleash --workers 3 \
+	GOBIN="$(CURDIR)/.mutation/bin" go install $(GREMLINS)
+	scripts/mutation-sandbox.sh --read .mutation/bin --read "$$(go env GOROOT)" --read "$$(go env GOMODCACHE)" \
+		env PATH="$$(go env GOROOT)/bin:$$PATH" GOMODCACHE="$$(go env GOMODCACHE)" CGO_ENABLED="$$(go env CGO_ENABLED)" \
+		GOPROXY=off GOFLAGS=-buildvcs=false GOMEMLIMIT=1GiB nice -n 10 .mutation/bin/gremlins unleash --workers 3 \
 		--timeout-coefficient 5 --timeout-min 30s --timeout-max 2m --test-memory-limit 1G \
-		--threshold-efficacy $(MUTATION_FLOOR) \
-		--output bin/mutation.json $(MUTATION_SCOPE)
+		$(if $(MUTANT),--mutant '$(MUTANT)',--threshold-efficacy $(MUTATION_FLOOR) --output .mutation/mutation.json) $(MUTATION_SCOPE)
