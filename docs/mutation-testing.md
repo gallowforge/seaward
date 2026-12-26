@@ -34,7 +34,7 @@ make mutation MUTANT='internal/scan/vantage.go:within:CONDITIONALS_BOUNDARY#1' M
 
 The score is the one Gremlins calls test efficacy: killed, out of killed and survived. A mutant that was cut off, by the clock or by the memory limit, is not counted as killed, although its tests did not pass either. Of the 52, 21 ran out of time and 31 were stopped at the memory limit; in the first run it was 20 and 32. One mutant in each run does not compile and is in neither count.
 
-Of the 596 survivors of the first run, 512 were real gaps, and so were 49 of the 51 lines no test reached. They are closed by 136 tests in five packages, in files named `mutation_test.go` (`mutation_internal_test.go` in `scan`).
+Of the 596 survivors of the first run, 512 were real gaps, and so were 49 of the 51 lines no test reached. They were closed by 136 tests in five packages, in files named `mutation_test.go` (`mutation_internal_test.go` in `scan`). 135 of them are still there; the other held the engine to a wrong order, as told below, and went with the fix.
 
 One survivor led to a wrong answer in the program. The run asked what happens to a chain at exactly the priority of connection tracking, and no test could say. Asking the kernel settled that, and showed that the engine had the order of equal priorities backwards: of two chains at one priority the kernel runs the one made last first. A test written to close another gap had even held the engine to the wrong order, because a test can only be as right as the belief it is written from. `engine/order.go` is the fix, nine lab scenarios named `tie-*` hold it against the kernel, and the row "Now" counts the engine as it is since then, run again on its own; the other packages did not change.
 
